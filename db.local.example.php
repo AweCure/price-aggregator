@@ -4,5 +4,5 @@ return [
     'port'   => '5432',
     'dbname' => 'price_aggregator',
     'user'   => 'postgres',
-    'pass'   => 'ВСТАВ СВІЙ ПАРОЛЬ ТУТ',
+    'pass'   => '1234',
 ];
