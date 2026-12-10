@@ -162,6 +162,7 @@ $log = $pdo->query(
     </style>
 </head>
 <body>
+<a href="analytics.php">← До аналітики</a>
 <h2>Імпорт прайс-листа постачальника</h2>
 
 <form method="POST" enctype="multipart/form-data">
