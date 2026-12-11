@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         // 1. Перевірка файлу
         if (!isset($_FILES['pricefile']) || $_FILES['pricefile']['error'] !== UPLOAD_ERR_OK) {
-            throw new Exception('Файл не завантажено. Оберіть CSV-файл.');
+            throw new Exception('Файл не завантажено. Оберіть CSV або XML-файл.');
         }
         $ext = strtolower(pathinfo($_FILES['pricefile']['name'], PATHINFO_EXTENSION));
         if (!in_array($ext, ['csv', 'xml'], true)) {
@@ -174,71 +174,356 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // ---------- Дані для сторінки ----------
-$suppliers = $pdo->query('SELECT id, name FROM suppliers ORDER BY name')->fetchAll();
+
+// ---------- Дані для сторінки ----------
+
+$suppliers = $pdo->query(
+        'SELECT id, name FROM suppliers ORDER BY name'
+)->fetchAll();
+
 $log = $pdo->query(
-    'SELECT l.imported_at, s.name AS supplier, l.filename, l.rows_total, l.rows_ok
-     FROM import_log l JOIN suppliers s ON s.id = l.supplier_id
+        'SELECT l.imported_at, s.name AS supplier,
+            l.filename, l.rows_total, l.rows_ok
+     FROM import_log l
+     JOIN suppliers s ON s.id = l.supplier_id
      ORDER BY l.imported_at DESC LIMIT 10'
 )->fetchAll();
+
+// Загальна статистика бази даних
+$counts = $pdo->query(
+        'SELECT
+        (SELECT COUNT(*) FROM suppliers) AS suppliers,
+        (SELECT COUNT(*) FROM products) AS products,
+        (SELECT COUNT(*) FROM prices) AS prices,
+        (SELECT COUNT(*) FROM import_log) AS imports'
+)->fetch();
+
+$cards = [
+        'Постачальників' => $counts['suppliers'],
+        'Товарів у базі' => $counts['products'],
+        'Закупівельних цін' => $counts['prices'],
+        'Всього імпортів' => $counts['imports']
+];
+
+// Підключення спільної навігації
+$route = 'import.php';
+
+require __DIR__ . '/layout.php';
 ?>
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-    <meta charset="UTF-8">
-    <title>Імпорт прайс-листів</title>
-    <style>
-        body { font-family: Arial, sans-serif; margin: 40px; max-width: 900px; }
-        table { border-collapse: collapse; width: 100%; margin-top: 10px; }
-        th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-        th { background: #f4f4f4; }
-        .ok { background: #e6f7e6; padding: 10px; }
-        .err { background: #fdecea; padding: 10px; margin-top: 10px; }
-        label { display: block; margin-top: 12px; }
-    </style>
-</head>
-<body>
-<a href="analytics.php">← До аналітики</a>
-<h2>Імпорт прайс-листа постачальника</h2>
 
-<form method="POST" enctype="multipart/form-data">
-    <label>Постачальник:
-        <select name="supplier_id">
-            <option value="0">— оберіть —</option>
-            <?php foreach ($suppliers as $s): ?>
-                <option value="<?= (int)$s['id'] ?>"><?= htmlspecialchars($s['name']) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label>або новий постачальник: <input type="text" name="new_supplier"></label>
-    <label>CSV (Артикул;Назва;Ціна) або XML: <input type="file" name="pricefile" accept=".csv,.xml" required></label>
-    <p><button type="submit">Імпортувати</button></p>
-</form>
+<main class="wrap import-page">
 
-<?php if ($stats): ?>
-    <div class="ok">
-        Імпорт завершено. Рядків: <?= $stats['total'] ?>,
-        успішно: <?= $stats['ok'] ?>, з помилками: <?= $stats['failed'] ?>.
+    <div class="heading">
+        <div>
+            <h1>Імпорт прайс-листів</h1>
+            <p>Завантаження та нормалізація даних постачальників</p>
+        </div>
     </div>
-<?php endif; ?>
-<?php if ($errors): ?>
-    <div class="err">
-        <b>Проблеми:</b>
-        <ul><?php foreach ($errors as $e): ?><li><?= htmlspecialchars($e) ?></li><?php endforeach; ?></ul>
-    </div>
-<?php endif; ?>
 
-<h3>Останні імпорти</h3>
-<table>
-    <tr><th>Дата</th><th>Постачальник</th><th>Файл</th><th>Рядків</th><th>Успішно</th></tr>
-    <?php foreach ($log as $r): ?>
-        <tr>
-            <td><?= htmlspecialchars($r['imported_at']) ?></td>
-            <td><?= htmlspecialchars($r['supplier']) ?></td>
-            <td><?= htmlspecialchars($r['filename']) ?></td>
-            <td><?= (int)$r['rows_total'] ?></td>
-            <td><?= (int)$r['rows_ok'] ?></td>
-        </tr>
-    <?php endforeach; ?>
-</table>
+    <!-- Загальна статистика -->
+    <section class="stats">
+
+        <?php foreach ($cards as $label => $value): ?>
+
+            <div class="card stat">
+                <small><?= htmlspecialchars($label) ?></small>
+                <b><?= (int)$value ?></b>
+            </div>
+
+        <?php endforeach; ?>
+
+    </section>
+
+    <div class="columns">
+
+        <!-- Форма імпорту -->
+        <section class="card pad">
+
+            <h2>Завантаження прайс-листа</h2>
+
+            <form method="POST"
+                  action="import.php"
+                  enctype="multipart/form-data">
+
+                <div class="controls supplier">
+
+                    <label>
+                        Постачальник
+
+                        <select name="supplier_id">
+
+                            <option value="0">
+                                Оберіть постачальника
+                            </option>
+
+                            <?php foreach ($suppliers as $s): ?>
+
+                                <option value="<?= (int)$s['id'] ?>">
+                                    <?= htmlspecialchars($s['name']) ?>
+                                </option>
+
+                            <?php endforeach; ?>
+
+                        </select>
+                    </label>
+
+                    <label>
+                        Або новий постачальник
+
+                        <input type="text"
+                               name="new_supplier"
+                               maxlength="255"
+                               placeholder="Введіть назву">
+                    </label>
+
+                </div>
+
+                <p>
+                    Оберіть наявного постачальника або
+                    введіть назву нового.
+                </p>
+
+                <div class="drop">
+
+                    <svg width="48" height="48"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.5"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+
+                        <path d="M12 16V4"/>
+                        <path d="m7 9 5-5 5 5"/>
+                        <path d="M4 16v4h16v-4"/>
+
+                    </svg>
+
+                    <strong>Завантажте прайс-лист</strong>
+
+                    <small>
+                        Підтримувані формати: CSV та XML
+                    </small>
+
+                    <label class="file">
+                        Обрати файл
+
+                        <input type="file"
+                               id="pricefile"
+                               name="pricefile"
+                               accept=".csv,.xml"
+                               required>
+                    </label>
+
+                    <small id="file-name" aria-live="polite">
+                        Файл не обрано
+                    </small>
+
+                </div>
+
+                <div class="import-action">
+
+                    <button class="primary" type="submit">
+                        Імпортувати прайс-лист
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <!-- Інформація та результати імпорту -->
+        <section class="card pad">
+
+            <h2>Результат імпорту</h2>
+
+            <?php if ($stats): ?>
+
+                <span class="status <?= $stats['failed'] > 0 ? 'warn' : '' ?>">
+
+                    <?= $stats['failed'] > 0
+                            ? 'Завершено з пропусками'
+                            : 'Імпорт завершено' ?>
+
+                </span>
+
+                <dl>
+                    <div>
+                        <dt>Оброблено рядків</dt>
+                        <dd><?= (int)$stats['total'] ?></dd>
+                    </div>
+
+                    <div>
+                        <dt>Успішно імпортовано</dt>
+                        <dd class="import-success">
+                            <?= (int)$stats['ok'] ?>
+                        </dd>
+                    </div>
+
+                    <div>
+                        <dt>Пропущено через помилки</dt>
+                        <dd class="import-failed">
+                            <?= (int)$stats['failed'] ?>
+                        </dd>
+                    </div>
+                </dl>
+
+            <?php elseif ($errors): ?>
+
+                <span class="status warn">
+                    Імпорт не виконано
+                </span>
+
+                <p>
+                    Перевірте повідомлення про помилки.
+                </p>
+
+            <?php else: ?>
+
+                <p>
+                    Завантажте файл, щоб переглянути
+                    результати його обробки.
+                </p>
+
+            <?php endif; ?>
+
+            <h3>Вимоги до файлу</h3>
+
+            <p>
+                <b>CSV:</b> артикул, назва товару та ціна.
+                Роздільник — кома або крапка з комою.
+            </p>
+
+            <p>
+                <b>XML:</b> підтримуються елементи
+                item, product та offer (YML).
+            </p>
+
+            <p>
+                Артикули, ціни та кодування CSV
+                нормалізуються автоматично.
+            </p>
+
+        </section>
+
+    </div>
+
+    <!-- Повідомлення про помилки -->
+    <?php if ($errors): ?>
+
+        <section class="card pad import-errors" role="alert">
+
+            <h2>Помилки під час імпорту</h2>
+
+            <ul>
+                <?php foreach ($errors as $e): ?>
+
+                    <li><?= htmlspecialchars($e) ?></li>
+
+                <?php endforeach; ?>
+            </ul>
+
+        </section>
+
+    <?php endif; ?>
+
+    <!-- Журнал імпортів -->
+    <section class="card listing history">
+
+        <h2>Історія імпортів</h2>
+
+        <?php if (!$log): ?>
+
+            <footer>Історія імпортів поки порожня</footer>
+
+        <?php else: ?>
+
+            <div class="scroll">
+
+                <table>
+
+                    <thead>
+                    <tr>
+                        <th>Дата завантаження</th>
+                        <th>Постачальник</th>
+                        <th>Назва файлу</th>
+                        <th class="num">Рядків</th>
+                        <th class="num">Успішно</th>
+                        <th class="num">Помилок</th>
+                        <th>Статус</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+
+                    <?php foreach ($log as $r): ?>
+
+                        <?php
+                        $total = (int)$r['rows_total'];
+                        $ok = (int)$r['rows_ok'];
+                        $failed = $total - $ok;
+                        ?>
+
+                        <tr>
+                            <td>
+                                <?= htmlspecialchars($r['imported_at']) ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($r['supplier']) ?>
+                            </td>
+
+                            <td>
+                                <?= htmlspecialchars($r['filename']) ?>
+                            </td>
+
+                            <td class="num"><?= $total ?></td>
+
+                            <td class="num"><?= $ok ?></td>
+
+                            <td class="num"><?= $failed ?></td>
+
+                            <td>
+                                    <span class="status <?= $failed > 0 ? 'warn' : '' ?>">
+
+                                        <?= $failed > 0
+                                                ? 'З пропусками'
+                                                : 'Успішно' ?>
+
+                                    </span>
+                            </td>
+                        </tr>
+
+                    <?php endforeach; ?>
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <footer>
+                Останні <?= count($log) ?> імпортів
+            </footer>
+
+        <?php endif; ?>
+
+    </section>
+
+</main>
+
+<script>
+    const fileInput = document.getElementById('pricefile');
+    const fileName = document.getElementById('file-name');
+
+    fileInput.addEventListener('change', function () {
+        fileName.textContent = this.files.length
+            ? this.files[0].name
+            : 'Файл не обрано';
+    });
+</script>
+
 </body>
 </html>

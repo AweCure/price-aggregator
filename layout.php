@@ -1,7 +1,4 @@
 <?php
-if ($route === 'import.php') {
-    require __DIR__.'/demo.php';
-}
 $tabs = ['analytics.php'=>'Порівняння цін','analytics.php?view=summary'=>'Зведений прайс','import.php'=>'Імпорт прайсів'];
 ?>
 <!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= $tabs[$route] ?> · Аналіз цін</title><link rel="stylesheet" href="prices.css"></head><body>
