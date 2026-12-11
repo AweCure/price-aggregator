@@ -34,6 +34,53 @@ function normalizePrice(string $raw): ?float {
     return ($price > 0 && $price < 99999999) ? $price : null;
 }
 
+// Читання CSV: повертає список рядків у єдиному вигляді
+function parseCsv(string $path): array {
+    $text  = toUtf8(file_get_contents($path));
+    $lines = preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY);
+    if (count($lines) < 2) {
+        throw new Exception('У файлі немає даних (потрібен заголовок і хоча б один рядок).');
+    }
+    // Роздільник: ; або ,
+    $delimiter = substr_count($lines[0], ';') >= substr_count($lines[0], ',') ? ';' : ',';
+    array_shift($lines); // пропускаємо заголовок
+
+    $rows = [];
+    foreach ($lines as $i => $line) {
+        $r = str_getcsv($line, $delimiter);
+        $rows[] = [
+                'line'  => $i + 2, // номер рядка у файлі
+                'sku'   => $r[0] ?? '',
+                'name'  => $r[1] ?? '',
+                'price' => $r[2] ?? '',
+        ];
+    }
+    return $rows;
+}
+
+// Читання XML: підтримує <item>/<product> (sku, name, price) і формат YML (<offer>: vendorCode, name, price)
+function parseXml(string $path): array {
+    libxml_use_internal_errors(true);
+    $xml = simplexml_load_file($path);
+    if ($xml === false) {
+        throw new Exception('Некоректний XML-файл.');
+    }
+    $items = $xml->xpath('//item | //offer | //product');
+    if (!$items) {
+        throw new Exception('У XML не знайдено товарів (теги item, offer або product).');
+    }
+    $rows = [];
+    foreach ($items as $i => $it) {
+        $rows[] = [
+                'line'  => $i + 1, // номер товару в файлі
+                'sku'   => (string)($it->sku ?? $it->vendorCode ?? $it->article ?? $it['id'] ?? ''),
+                'name'  => (string)($it->name ?? ''),
+                'price' => (string)($it->price ?? ''),
+        ];
+    }
+    return $rows;
+}
+
 // ---------- Обробка форми ----------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
@@ -42,8 +89,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('Файл не завантажено. Оберіть CSV-файл.');
         }
         $ext = strtolower(pathinfo($_FILES['pricefile']['name'], PATHINFO_EXTENSION));
-        if ($ext !== 'csv') {
-            throw new Exception('Дозволені лише файли .csv');
+        if (!in_array($ext, ['csv', 'xml'], true)) {
+            throw new Exception('Дозволені лише файли .csv та .xml');
         }
 
         // 2. Постачальник: або існуючий зі списку, або новий
@@ -62,15 +109,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new Exception('Оберіть постачальника або впишіть нового.');
         }
 
-        // 3. Читаємо файл
-        $text  = toUtf8(file_get_contents($_FILES['pricefile']['tmp_name']));
-        $lines = preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY);
-        if (count($lines) < 2) {
-            throw new Exception('У файлі немає даних (потрібен заголовок і хоча б один рядок).');
-        }
-        // Роздільник: ; або ,
-        $delimiter = substr_count($lines[0], ';') >= substr_count($lines[0], ',') ? ';' : ',';
-        array_shift($lines); // пропускаємо рядок із заголовками
+        // 3. Читаємо файл (CSV або XML) у єдиний масив рядків
+        $path = $_FILES['pricefile']['tmp_name'];
+        $rows = ($ext === 'xml') ? parseXml($path) : parseCsv($path);
 
         // 4. Підготовлені запити (захист від SQL-ін'єкцій)
         $stmtProduct = $pdo->prepare(
@@ -88,25 +129,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $total = 0;
         $ok    = 0;
         $pdo->beginTransaction();
-        foreach ($lines as $i => $line) {
+        foreach ($rows as $row) {
             $total++;
-            $lineNo = $i + 2; // номер рядка у файлі (з урахуванням заголовка)
-            $row = str_getcsv($line, $delimiter);
-
-            if (count($row) < 3) {
-                $errors[] = "Рядок $lineNo: потрібно 3 колонки (Артикул;Назва;Ціна)";
-                continue;
-            }
-            $sku   = normalizeSku($row[0]);
-            $name  = trim($row[1]);
-            $price = normalizePrice($row[2]);
+            $lineNo = $row['line'];
+            $sku    = normalizeSku($row['sku']);
+            $name   = trim($row['name']);
+            $price  = normalizePrice($row['price']);
 
             if ($sku === '' || $name === '') {
                 $errors[] = "Рядок $lineNo: порожній артикул або назва";
                 continue;
             }
             if ($price === null) {
-                $errors[] = "Рядок $lineNo: некоректна ціна «" . $row[2] . "»";
+                $errors[] = "Рядок $lineNo: некоректна ціна «" . $row['price'] . "»";
                 continue;
             }
 
@@ -175,7 +210,7 @@ $log = $pdo->query(
         </select>
     </label>
     <label>або новий постачальник: <input type="text" name="new_supplier"></label>
-    <label>CSV-файл (Артикул;Назва;Ціна): <input type="file" name="pricefile" accept=".csv" required></label>
+    <label>CSV (Артикул;Назва;Ціна) або XML: <input type="file" name="pricefile" accept=".csv,.xml" required></label>
     <p><button type="submit">Імпортувати</button></p>
 </form>
 
