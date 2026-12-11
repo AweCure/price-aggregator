@@ -2,7 +2,7 @@
 // Підключення до PostgreSQL.
 $localFile = __DIR__ . '/db.local.php';
 if (!file_exists($localFile)) {
-    die('Створіть файл db.local.php (див. db.local.example.php)');
+    die('Створіть у корені проєкту файл db.local.php, який повертає PHP-масив налаштувань PostgreSQL із ключами host, port, dbname, user і pass.');
 }
 $cfg = require $localFile;
 
