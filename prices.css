@@ -58,3 +58,108 @@ button.outline:enabled:hover { background-color: var(--tint); }
 .summary-price .applied-price span { display: inline-block; }
 .summary-price .listing th:last-child { background: #e6e4fb; color: #211968; font-weight: 700; }
 .summary-price .heading form { margin-left: auto; }
+
+
+/* =========================================
+          Модуль імпорту прайс-листів
+   ========================================= */
+
+.import-page .columns {
+    align-items: start;
+}
+
+.import-page .supplier {
+    align-items: flex-start;
+}
+
+.import-page .supplier label {
+    flex: 1 1 200px;
+}
+
+.import-page .drop {
+    min-height: 230px;
+    align-content: center;
+    text-align: center;
+}
+
+.import-page .drop #file-name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.import-page .primary {
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.import-page .primary:hover {
+    background-color: #3026bc;
+}
+
+.import-page .file {
+    transition: background-color 0.2s;
+}
+
+.import-page .file:hover {
+    background-color: #e6e4ff;
+}
+
+.import-page .import-action {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.import-page .import-success {
+    color: #14641b;
+}
+
+.import-page .import-failed {
+    color: #844200;
+}
+
+.import-page .import-errors {
+    background-color: #fff3f5;
+    border-color: #cb8891;
+    color: #932e41;
+    margin-bottom: 24px;
+}
+
+.import-page .import-errors ul {
+    margin: 12px 0 0;
+    padding-left: 24px;
+    max-height: 240px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+.import-page .history .status {
+    display: inline-block;
+}
+
+.import-page .history footer {
+    justify-content: flex-start;
+}
+
+.import-page input:focus,
+.import-page select:focus,
+.import-page button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+@media (max-width: 580px) {
+
+    .import-page .supplier label {
+        flex-basis: 100%;
+    }
+
+    .import-page .import-action button {
+        width: 100%;
+    }
+
+    .import-page .drop {
+        padding: 16px;
+    }
+
+}
+
