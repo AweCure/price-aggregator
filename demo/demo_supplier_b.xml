@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<products>
+    <product>
+        <sku>demo xp58</sku>
+        <name>Термопринтер чеків XP-58</name>
+        <price>1600.00</price>
+    </product>
+    <product>
+        <sku>demo sc20</sku>
+        <name>Сканер штрих-кодів</name>
+        <price>1000.00</price>
+    </product>
+    <product>
+        <sku>DEMO-KB01</sku>
+        <name>Клавіатура</name>
+        <price>450.00</price>
+    </product>
+    <product>
+        <sku>demo roll57</sku>
+        <name>Термострічка 57 мм</name>
+        <price>50.00</price>
+    </product>
+</products>
