@@ -23,16 +23,30 @@ function normalizeSku(string $sku): string {
 }
 
 // Ціна: "1 200,50 грн" -> 1200.50. Якщо не вдалося, повертаємо null
+
+// Нормалізація та перевірка закупівельної ціни
 function normalizePrice(string $raw): ?float {
-    $raw = str_replace(["\xC2\xA0", ' '], '', $raw);   // пробіли та нерозривні пробіли
-    $raw = str_replace(',', '.', $raw);                // кома -> крапка
-    $raw = preg_replace('/[^0-9.]/', '', $raw);        // лишаємо цифри й крапку
-    if ($raw === '' || !is_numeric($raw)) {
+    // Видаляємо звичайні та нерозривні пробіли
+    $raw = str_replace(["\xC2\xA0", ' '], '', trim($raw));
+
+    // Видаляємо позначення валюти в кінці ціни
+    $raw = preg_replace('/грн\.?$/iu', '', $raw);
+
+    // Замінюємо десяткову кому на крапку
+    $raw = str_replace(',', '.', $raw);
+
+    // Перевіряємо правильність числового формату
+    if (!preg_match('/^[0-9]+(?:\.[0-9]+)?$/D', $raw)) {
         return null;
     }
+
+    // Округлюємо до копійок
     $price = round((float)$raw, 2);
+
+    // Перевіряємо допустимий діапазон ціни
     return ($price > 0 && $price < 99999999) ? $price : null;
 }
+
 
 // Читання CSV: повертає список рядків у єдиному вигляді
 function parseCsv(string $path): array {
